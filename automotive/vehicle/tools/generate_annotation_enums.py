@@ -14,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""A script to generate Java files and CPP header files based on annotations in VehicleProperty.aidl
+"""A script to generate Java files and CPP header files based on annotations in VehicleProperty.aidl and VehiclePropertyOem.aidl
 
    Need ANDROID_BUILD_TOP environmental variable to be set. This script will update
    ChangeModeForVehicleProperty.h and AccessForVehicleProperty.h under generated_lib/version/cpp and
@@ -36,6 +36,8 @@ PROPERTY_VERSION = '4'
 
 PROP_AIDL_FILE_PATH = ('hardware/interfaces/automotive/vehicle/aidl_property/android/hardware/' +
     'automotive/vehicle/VehicleProperty.aidl')
+OEM_PROP_AIDL_FILE_PATH = ('vendor/car/hardware/interfaces/automotive/vehicle/aidl_property/vendor/android/hardware/' +
+    'automotive/vehicle/VehiclePropertyOem.aidl')
 GENERATED_LIB = ('hardware/interfaces/automotive/vehicle/aidl/generated_lib/' + PROPERTY_VERSION +
         '/')
 CHANGE_MODE_CPP_FILE_PATH = GENERATED_LIB + '/cpp/ChangeModeForVehicleProperty.h'
@@ -48,16 +50,17 @@ VERSION_CPP_FILE_PATH = GENERATED_LIB + '/cpp/VersionForVehicleProperty.h'
 SCRIPT_PATH = 'hardware/interfaces/automotive/vehicle/tools/generate_annotation_enums.py'
 
 TAB = '    '
-RE_ENUM_START = re.compile('\s*enum VehicleProperty \{')
-RE_ENUM_END = re.compile('\s*\}\;')
-RE_COMMENT_BEGIN = re.compile('\s*\/\*\*?')
-RE_COMMENT_END = re.compile('\s*\*\/')
-RE_CHANGE_MODE = re.compile('\s*\* @change_mode (\S+)\s*')
-RE_VERSION = re.compile('\s*\* @version (\S+)\s*')
-RE_ACCESS = re.compile('\s*\* @access (\S+)\s*')
-RE_DATA_ENUM = re.compile('\s*\* @data_enum (\S+)\s*')
-RE_UNIT = re.compile('\s*\* @unit (\S+)\s+')
-RE_VALUE = re.compile('\s*(\w+)\s*=(.*)')
+RE_ENUM_START = re.compile(r'\s*enum VehicleProperty \{')
+RE_OEM_ENUM_START = re.compile(r'\s*enum VehicleProperty(Oem)? \{')
+RE_ENUM_END = re.compile(r'\s*\}\;')
+RE_COMMENT_BEGIN = re.compile(r'\s*\/\*\*?')
+RE_COMMENT_END = re.compile(r'\s*\*\/')
+RE_CHANGE_MODE = re.compile(r'\s*\* @change_mode (\S+)\s*')
+RE_VERSION = re.compile(r'\s*\* @version (\S+)\s*')
+RE_ACCESS = re.compile(r'\s*\* @access (\S+)\s*')
+RE_DATA_ENUM = re.compile(r'\s*\* @data_enum (\S+)\s*')
+RE_UNIT = re.compile(r'\s*\* @unit (\S+)\s+')
+RE_VALUE = re.compile(r'\s*(\w+)\s*=(.*)')
 
 LICENSE = """/*
  * Copyright (C) 2023 The Android Open Source Project
@@ -88,6 +91,7 @@ LICENSE = """/*
 CHANGE_MODE_CPP_HEADER = """#pragma once
 
 #include <aidl/android/hardware/automotive/vehicle/VehicleProperty.h>
+#include <aidl/vendor/android/hardware/automotive/vehicle/VehiclePropertyOem.h>
 #include <aidl/android/hardware/automotive/vehicle/VehiclePropertyChangeMode.h>
 
 #include <unordered_map>
@@ -97,6 +101,9 @@ namespace android {
 namespace hardware {
 namespace automotive {
 namespace vehicle {
+namespace {
+    using ::aidl::vendor::android::hardware::automotive::vehicle::VehiclePropertyOem;
+}
 
 std::unordered_map<VehicleProperty, VehiclePropertyChangeMode> ChangeModeForVehicleProperty = {
 """
@@ -114,6 +121,7 @@ CPP_FOOTER = """
 ACCESS_CPP_HEADER = """#pragma once
 
 #include <aidl/android/hardware/automotive/vehicle/VehicleProperty.h>
+#include <aidl/vendor/android/hardware/automotive/vehicle/VehiclePropertyOem.h>
 #include <aidl/android/hardware/automotive/vehicle/VehiclePropertyAccess.h>
 
 #include <unordered_map>
@@ -123,6 +131,9 @@ namespace android {
 namespace hardware {
 namespace automotive {
 namespace vehicle {
+namespace {
+    using ::aidl::vendor::android::hardware::automotive::vehicle::VehiclePropertyOem;
+}
 
 std::unordered_map<VehicleProperty, VehiclePropertyAccess> AccessForVehicleProperty = {
 """
@@ -130,6 +141,7 @@ std::unordered_map<VehicleProperty, VehiclePropertyAccess> AccessForVehiclePrope
 VERSION_CPP_HEADER = """#pragma once
 
 #include <aidl/android/hardware/automotive/vehicle/VehicleProperty.h>
+#include <aidl/vendor/android/hardware/automotive/vehicle/VehiclePropertyOem.h>
 
 #include <unordered_map>
 
@@ -138,6 +150,9 @@ namespace android {
 namespace hardware {
 namespace automotive {
 namespace vehicle {
+namespace {
+    using ::aidl::vendor::android::hardware::automotive::vehicle::VehiclePropertyOem;
+}
 
 std::unordered_map<VehicleProperty, int32_t> VersionForVehicleProperty = {
 """
@@ -145,6 +160,7 @@ std::unordered_map<VehicleProperty, int32_t> VersionForVehicleProperty = {
 CHANGE_MODE_JAVA_HEADER = """package android.hardware.automotive.vehicle;
 
 import java.util.Map;
+import vendor.android.hardware.automotive.vehicle.VehiclePropertyOem;
 
 public final class ChangeModeForVehicleProperty {
 
@@ -160,6 +176,7 @@ JAVA_FOOTER = """
 ACCESS_JAVA_HEADER = """package android.hardware.automotive.vehicle;
 
 import java.util.Map;
+import vendor.android.hardware.automotive.vehicle.VehiclePropertyOem;
 
 public final class AccessForVehicleProperty {
 
@@ -192,6 +209,7 @@ class PropertyConfig:
     def __init__(self):
         self.name = None
         self.description = None
+        self.belongsToVehiclePropertyOem = False
         self.comment = None
         self.change_mode = None
         self.access_modes = []
@@ -204,8 +222,8 @@ class PropertyConfig:
 
     def __str__(self):
         return ('PropertyConfig{{' +
-            'name: {}, description: {}, change_mode: {}, access_modes: {}, enum_types: {}' +
-            ', unit_type: {}, version: {}, comment: {}}}').format(self.name, self.description,
+            'name: {}, description: {}, belongsToVehiclePropertyOem: {}, change_mode: {}, access_modes: {}, enum_types: {}' +
+            ', unit_type: {}, version: {}, comment: {}}}').format(self.name, self.description, self.belongsToVehiclePropertyOem,
                 self.change_mode, self.access_modes, self.enum_types, self.unit_type,
                 self.version, self.comment)
 
@@ -213,17 +231,21 @@ class PropertyConfig:
 class FileParser:
 
     def __init__(self):
-        self.configs = None
+        self.configs = []
 
     def parseFile(self, input_file):
         """Parses the input VehicleProperty.aidl file into a list of property configs."""
         processing = False
         in_comment = False
-        configs = []
         config = None
+
         with open(input_file, 'r') as f:
+            belongsToVehiclePropertyOem = False
             for line in f.readlines():
                 if RE_ENUM_START.match(line):
+                    processing = True
+                elif RE_OEM_ENUM_START.match(line):
+                    belongsToVehiclePropertyOem = True
                     processing = True
                 elif RE_ENUM_END.match(line):
                     processing = False
@@ -238,6 +260,7 @@ class FileParser:
                 if RE_COMMENT_END.match(line):
                     in_comment = False
                 if in_comment:
+                    config.belongsToVehiclePropertyOem = belongsToVehiclePropertyOem
                     match = RE_CHANGE_MODE.match(line)
                     if match:
                         config.change_mode = match.group(1).replace('VehiclePropertyChangeMode.', '')
@@ -302,9 +325,7 @@ class FileParser:
                             raise Exception(
                                     'no version annotation for property: ' + prop_name)
                         config.name = prop_name
-                        configs.append(config)
-
-        self.configs = configs
+                        self.configs.append(config)
 
     def convert(self, output, header, footer, cpp, field):
         """Converts the property config file to C++/Java output file."""
@@ -340,11 +361,19 @@ class FileParser:
             if counter != 0:
                 content += '\n'
             if cpp:
-                content += (TAB + TAB + '{VehicleProperty::' + config.name + ', ' +
-                            annotation + '},')
+                if config.belongsToVehiclePropertyOem:
+                    content += (TAB + TAB + '{static_cast<VehicleProperty>(VehiclePropertyOem::' +
+                                config.name + '), '+ annotation + '},')
+                else:
+                    content += (TAB + TAB + '{VehicleProperty::' + config.name + ', ' +
+                                annotation + '},')
             else:
-                content += (TAB + TAB + 'Map.entry(VehicleProperty.' + config.name + ', ' +
-                            annotation + '),')
+                if config.belongsToVehiclePropertyOem:
+                    content += (TAB + TAB + 'Map.entry(VehiclePropertyOem.' + config.name + ', ' +
+                                annotation + '),')
+                else:
+                    content += (TAB + TAB + 'Map.entry(VehicleProperty.' + config.name + ', ' +
+                                annotation + '),')
             counter += 1
 
         # Remove the additional ',' at the end for the Java file.
@@ -456,7 +485,7 @@ class GeneratedFile:
 
 def main():
     parser = argparse.ArgumentParser(
-            description='Generate Java and C++ enums based on annotations in VehicleProperty.aidl')
+            description='Generate Java and C++ enums based on annotations in VehicleProperty.aidl and VehiclePropertyOem.aidl')
     parser.add_argument('--android_build_top', required=False, help='Path to ANDROID_BUILD_TOP')
     parser.add_argument('--preupload_files', nargs='*', required=False, help='modified files')
     parser.add_argument('--check_only', required=False, action='store_true',
@@ -470,7 +499,8 @@ def main():
         android_top = args.android_build_top
         vehiclePropertyUpdated = False
         for preuload_file in args.preupload_files:
-            if preuload_file.endswith('VehicleProperty.aidl'):
+            if (preuload_file.endswith('VehicleProperty.aidl') or
+                    preuload_file.endswith('VehiclePropertyOem.aidl')):
                 vehiclePropertyUpdated = True
                 break
         if not vehiclePropertyUpdated:
@@ -484,6 +514,10 @@ def main():
     aidl_file = os.path.join(android_top, PROP_AIDL_FILE_PATH)
     f = FileParser();
     f.parseFile(aidl_file)
+
+    oem_aidl_file = os.path.join(android_top, OEM_PROP_AIDL_FILE_PATH)
+    if os.path.exists(oem_aidl_file):
+        f.parseFile(oem_aidl_file)
 
     if args.output_csv:
         f.outputAsCsv(args.output_csv)
@@ -538,11 +572,11 @@ def main():
 
         for generated_file in generated_files:
             if not generated_file.cmp():
-                print('The generated enum files for VehicleProperty.aidl requires update, ')
+                print('The generated enum files for VehicleProperty.aidl or VehiclePropertyOem.aidl requires update, ')
                 print('Run \npython ' + android_top + '/' + SCRIPT_PATH)
                 sys.exit(1)
     except Exception as e:
-        print('Error parsing VehicleProperty.aidl')
+        print('Error parsing VehicleProperty.aidl or VehiclePropertyOem.aidl')
         print(e)
         sys.exit(1)
     finally:

@@ -56,6 +56,11 @@ enum VehiclePropertyGroup {
     BACKPORTED = 0x30000000,
 
     /**
+     * Properties based on the Vehicle Signal Specification must use this flag.
+     */
+    OEM = 0x40000000,
+
+    /**
      * The bit mask for {@code VehiclePropertyGroup}. This is not a group by itself.
      */
     MASK = 0xf0000000,

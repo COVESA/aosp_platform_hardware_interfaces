@@ -62,8 +62,10 @@ using ::aidl::android::hardware::automotive::vehicle::VehicleAreaConfig;
 using ::aidl::android::hardware::automotive::vehicle::VehiclePropConfig;
 using ::aidl::android::hardware::automotive::vehicle::VehiclePropConfigs;
 using ::aidl::android::hardware::automotive::vehicle::VehicleProperty;
+using ::aidl::vendor::android::hardware::automotive::vehicle::VehiclePropertyOem;
 using ::aidl::android::hardware::automotive::vehicle::VehiclePropertyAccess;
 using ::aidl::android::hardware::automotive::vehicle::VehiclePropertyChangeMode;
+using ::aidl::android::hardware::automotive::vehicle::VehiclePropertyGroup;
 using ::aidl::android::hardware::automotive::vehicle::VehiclePropertyStatus;
 using ::aidl::android::hardware::automotive::vehicle::VehiclePropValue;
 using ::aidl::android::hardware::automotive::vehicle::VersionForVehicleProperty;
@@ -350,7 +352,13 @@ bool DefaultVehicleHal::isConfigSupportedForCurrentVhalVersion(
         return true;
     }
     VehicleProperty property = static_cast<VehicleProperty>(config.prop);
-    std::string propertyName = aidl::android::hardware::automotive::vehicle::toString(property);
+    std::string propertyName;
+    if (isOemProperty(config.prop)) {
+        VehiclePropertyOem propertyOem = static_cast<VehiclePropertyOem>(config.prop);
+        propertyName = aidl::vendor::android::hardware::automotive::vehicle::toString(propertyOem);
+    } else {
+        propertyName = aidl::android::hardware::automotive::vehicle::toString(property);
+    }
     auto it = VersionForVehicleProperty.find(property);
     if (it == VersionForVehicleProperty.end()) {
         ALOGE("The property: %s is not a supported system property, ignore", propertyName.c_str());

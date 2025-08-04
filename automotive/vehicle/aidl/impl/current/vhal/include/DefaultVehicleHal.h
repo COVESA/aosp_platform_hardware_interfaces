@@ -215,6 +215,10 @@ class DefaultVehicleHal final : public aidlvhal::BnVehicle {
 
     bool getAllPropConfigsFromHardwareLocked() const EXCLUDES(mConfigLock);
 
+    bool isOemProperty(int32_t prop) const {
+        return (prop & toInt(aidlvhal::VehiclePropertyGroup::MASK)) == toInt(aidlvhal::VehiclePropertyGroup::OEM);
+    }
+
     // The looping handler function to process all onBinderDied or onBinderUnlinked events in
     // mBinderEvents.
     void onBinderDiedUnlinkedHandler();
